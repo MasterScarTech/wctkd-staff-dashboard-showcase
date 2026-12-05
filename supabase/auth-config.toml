@@ -1,0 +1,67 @@
+# Auth email settings pushed with `npx supabase config push` (CLI 2.119; only declared properties are pushed).
+# Usage: copy into a linked project dir as supabase/config.toml, export SMTP_PASS=<Google app password, no spaces>, then
+#        npx supabase config push --project-ref YOUR_PROJECT_REF  (review the diff, answer y).
+# The email rate limit is not managed by config push; with custom SMTP Supabase applies 30 emails/hour.
+# Minimal: only these properties are pushed (CLI >= 2.11x leaves undeclared remote properties unchanged).
+project_id = "staff-example"
+
+[auth]
+# Hardening (Oct 2026): passwords need 10+ characters with letters AND digits (checked by the server;
+# existing passwords keep working, sign-in just reports them as weak).
+minimum_password_length = 10
+password_requirements = "letters_digits"
+
+# Sessions (Oct 6 2026, the owner): sign-ins last up to 30 days; no server-side inactivity timeout (the app signs
+# owner / head instructors / administrators out after 12 idle hours; staff never). Access tokens stay at 1 hour,
+# refreshed with rotating refresh tokens. "Single session per user" is not settable here (dashboard; keep it off).
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+
+[auth.sessions]
+timebox = "720h0m0s"
+inactivity_timeout = "0s"
+
+[auth.mfa.totp]
+# Authenticator-app 2-step login for owner / head instructors (free on every plan).
+enroll_enabled = true
+verify_enabled = true
+
+[auth.email]
+# Invite and password-reset links work for 1 hour (was 24 h during go-live).
+otp_expiry = 3600
+# "Secure password change": changing a password needs a sign-in from the last 24 h (the app's change-
+# password screen signs in again with the current password, so this never gets in the way).
+secure_password_change = true
+
+[auth.email.smtp]
+enabled = true
+host = "smtp.gmail.com"
+port = 465
+user = "owner@example.com"
+pass = "env(SMTP_PASS)"
+admin_email = "owner@example.com"
+sender_name = "World Class Tae Kwon Do"
+
+[auth.email.template.invite]
+subject = "You're invited to the World Class Staff Dashboard"
+content_path = "./supabase/email-templates/invite.html"
+
+[auth.email.template.recovery]
+subject = "Reset your World Class Staff Dashboard password"
+content_path = "./supabase/email-templates/recovery.html"
+
+[auth.rate_limit]
+# Emails per hour (invites + resets) through the custom SMTP. Supabase starter default was 2.
+email_sent = 30
+
+# Leaked-password check (HaveIBeenPwned, Pro): NOT settable here (config push has no key for it; checked with CLI 2.119
+# on Oct 6, 2026). Set it in the dashboard (Authentication > Attack Protection > "Prevent use of leaked passwords") or via
+# Management API PATCH /v1/projects/YOUR_PROJECT_REF/config/auth {"password_hibp_enabled": true}. See DEPLOY.md 2a.
+
+[auth.captcha]
+# Cloudflare Turnstile widget "World Class Staff" (managed; site key in site/js/config.js).
+# The secret is NOT in the repo: export TURNSTILE_SECRET="$(cat /path/to/secrets/turnstile.txt)" before config push.
+enabled = true
+provider = "turnstile"
+secret = "env(TURNSTILE_SECRET)"

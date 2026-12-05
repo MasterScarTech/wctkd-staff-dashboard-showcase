@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "description": "Run the Pages Function (functions/_middleware.js: *.pages.dev -> staff.example.com) only for page loads, so static files never use Functions quota. Other paths on pages.dev are caught by the client-side fallback in js/boot.js.",
+  "include": ["/", "/index.html"],
+  "exclude": []
+}

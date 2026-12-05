@@ -1,0 +1,157 @@
+# Nightly encrypted backup of the World Class Staff Supabase database.
+#
+# GitHub cron is UTC and does not follow US daylight saving time.
+# 08:17 UTC is 3:17 AM America/Chicago while daylight saving time is in effect,
+# and 2:17 AM America/Chicago during standard time.
+#
+# The dump is encrypted before it is uploaded. Do not add an actions/upload-artifact
+# step: GitHub must not keep the dump, encrypted or otherwise.
+
+name: Nightly database backup
+
+on:
+  schedule:
+    - cron: "17 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wcs-nightly-db-backup
+  cancel-in-progress: false
+
+env:
+  # Major version of the Supabase Postgres server. pg_dump must match it.
+  # Change only this line when the server moves to a new major version.
+  PG_MAJOR: "17"
+
+jobs:
+  backup:
+    # Pin the image. ubuntu-latest moves to Ubuntu 26.04 on 2026-10-19.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install PostgreSQL ${{ env.PG_MAJOR }} client
+        run: |
+          set -euo pipefail
+          set +x
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl gnupg tzdata
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          # shellcheck disable=SC1091
+          . /etc/os-release
+          if [ -z "${VERSION_CODENAME:-}" ]; then
+            echo "could not determine the Ubuntu release codename" >&2
+            exit 1
+          fi
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            "postgresql-client-${PG_MAJOR}"
+          # The runner image also ships an older client. Its pg_dump stays earlier on
+          # PATH, so use the PGDG binaries by full path and expose them to later steps.
+          pg_bin="/usr/lib/postgresql/${PG_MAJOR}/bin"
+          if [ ! -x "${pg_bin}/pg_dump" ] || [ ! -x "${pg_bin}/psql" ]; then
+            echo "postgresql-client-${PG_MAJOR} did not install ${pg_bin}" >&2
+            exit 1
+          fi
+          if [ -z "${GITHUB_PATH:-}" ]; then
+            echo "GITHUB_PATH is not set" >&2
+            exit 1
+          fi
+          echo "${pg_bin}" >> "${GITHUB_PATH}"
+          installed=$("${pg_bin}/pg_dump" --version)
+          echo "pg_dump: ${installed}"
+          case "${installed}" in
+            *" ${PG_MAJOR}."*) ;;
+            *)
+              echo "expected PostgreSQL client ${PG_MAJOR}, got: ${installed}" >&2
+              exit 1
+              ;;
+          esac
+          command -v gpg >/dev/null
+          gpg --version | head -n 1
+
+      - name: Create encrypted dump
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          set +x
+          if [ -z "${SUPABASE_DB_PASSWORD}" ]; then
+            echo "missing GitHub Actions secret SUPABASE_DB_PASSWORD" >&2
+            exit 1
+          fi
+          if [ -z "${BACKUP_PASSPHRASE}" ]; then
+            echo "missing GitHub Actions secret BACKUP_PASSPHRASE" >&2
+            exit 1
+          fi
+          export WCS_BACKUP_DIR="${RUNNER_TEMP}/wcs-backups"
+          mkdir -p "${WCS_BACKUP_DIR}"
+          chmod 700 "${WCS_BACKUP_DIR}"
+          bash backup/make_backup.sh | tee "${RUNNER_TEMP}/backup-files.txt"
+          if [ ! -s "${RUNNER_TEMP}/backup-files.txt" ]; then
+            echo "backup produced no files" >&2
+            exit 1
+          fi
+          while read -r path size; do
+            [ -n "${path}" ] || continue
+            base=$(basename "${path}")
+            case "${base}" in
+              wcs-backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].sql.gz.asc|wcs-backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].sql.gz.asc.part[0-9][0-9]) ;;
+              *)
+                echo "refusing unexpected backup output" >&2
+                exit 1
+                ;;
+            esac
+            if [ ! -s "${path}" ]; then
+              echo "backup file is missing or empty: ${base}" >&2
+              exit 1
+            fi
+            if [ "${size}" -le 0 ]; then
+              echo "backup file is empty: ${base}" >&2
+              exit 1
+            fi
+          done < "${RUNNER_TEMP}/backup-files.txt"
+
+      - name: Upload encrypted backup to Dropbox and prune
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          if [ -z "${DROPBOX_APP_KEY}" ]; then
+            echo "missing GitHub Actions secret DROPBOX_APP_KEY" >&2
+            exit 1
+          fi
+          if [ -z "${DROPBOX_APP_SECRET}" ]; then
+            echo "missing GitHub Actions secret DROPBOX_APP_SECRET" >&2
+            exit 1
+          fi
+          if [ -z "${DROPBOX_REFRESH_TOKEN}" ]; then
+            echo "missing GitHub Actions secret DROPBOX_REFRESH_TOKEN" >&2
+            exit 1
+          fi
+          python3 -u backup/upload_dropbox.py < "${RUNNER_TEMP}/backup-files.txt"
+
+      - name: Remove local backup files
+        if: always()
+        run: |
+          set -euo pipefail
+          set +x
+          if [ -n "${RUNNER_TEMP}" ]; then
+            rm -rf "${RUNNER_TEMP}/wcs-backups"
+          fi

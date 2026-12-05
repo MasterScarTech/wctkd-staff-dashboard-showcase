@@ -1,0 +1,3 @@
+# Private staff dashboard: not for search engines.
+User-agent: *
+Disallow: /

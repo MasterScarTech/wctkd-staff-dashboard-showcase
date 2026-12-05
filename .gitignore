@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+
+# Build / deploy output and caches
+dist/
+build/
+out/
+.wrangler/
+.cache/
+supabase/.temp/
+supabase/.branches/
+__pycache__/
+*.pyc
+
+# Secrets and local environment (never commit)
+.env
+.env.*
+*.pem
+*.key
+.secrets/
+
+# Backups, data exports, real roster/schedule data
+backup/*.sql
+backup/*.gz
+backup/*.asc
+*.sql.gz
+*.sql.gz.asc
+*.dump
+exports/
+wcs-backups-tmp/
+supabase/seed.sql
+site/js/mock-seed.js
+tests/fixtures/
+screenshots/
+
+# Vendored library (fetch with tools/fetch_vendor.sh)
+site/js/vendor/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/
+
+# Secrets and local environment (never commit)
+.env
+.env.*
+!.env.example
+secrets/
+.secrets/
+*.pem
+*.key
+data/
+screenshots/

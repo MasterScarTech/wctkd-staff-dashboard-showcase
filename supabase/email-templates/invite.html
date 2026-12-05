@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>You're invited!</title></head>
+<body style="margin:0;padding:0;background:#ffffff;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;border:1px solid #e3e6e9;border-radius:12px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#2A2E33;">
+<tr><td style="height:6px;line-height:6px;font-size:0;background:#D03040;" width="50%">&nbsp;</td><td style="height:6px;line-height:6px;font-size:0;background:#20C0F0;" width="50%">&nbsp;</td></tr>
+<tr><td colspan="2" style="padding:24px 28px 8px 28px;">
+  <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+    <td style="padding-right:12px;"><img src="https://staff.example.com/assets/logo.png" width="56" height="56" alt="World Class Tae Kwon Do" style="display:block;border:0;"></td>
+    <td style="font-size:18px;font-weight:bold;color:#2A2E33;">World Class Staff<br><span style="font-size:13px;font-weight:normal;color:#5a6066;">Inverness &middot; Hoover</span></td>
+  </tr></table>
+</td></tr>
+<tr><td colspan="2" style="padding:8px 28px 0 28px;font-size:16px;line-height:24px;">
+  <h1 style="margin:0 0 12px 0;font-size:22px;line-height:28px;color:#2A2E33;">You're invited!</h1>
+  <p style="margin:0;">You've been invited to the <strong>World Class Staff Dashboard</strong>, where you can see your points, level, checklist and schedule.</p>
+</td></tr>
+<tr><td colspan="2" align="left" style="padding:20px 28px;">
+  <a href="{{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}{{ end }}#token_hash={{ .TokenHash }}&amp;type=invite" style="display:inline-block;background:#D03040;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:12px 24px;border-radius:8px;">Accept invite &amp; choose a password</a>
+</td></tr>
+<tr><td colspan="2" style="padding:0 28px 24px 28px;font-size:14px;line-height:21px;color:#2A2E33;">
+  <p style="margin:0;">The link works once and expires in 1 hour (if it has, ask Owner to resend the invite). After you choose a password, sign in any time with this email address.</p>
+  <p style="margin:12px 0 0 0;color:#5a6066;">Button not working? Copy this link into your browser:<br><a href="{{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}{{ end }}#token_hash={{ .TokenHash }}&amp;type=invite" style="color:#07759A;word-break:break-all;">{{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}{{ end }}#token_hash={{ .TokenHash }}&amp;type=invite</a></p>
+</td></tr>
+<tr><td colspan="2" style="padding:14px 28px;border-top:1px solid #e3e6e9;font-size:12px;line-height:18px;color:#5a6066;">World Class Tae Kwon Do &middot; Staff dashboard<br>Questions? Ask Owner.</td></tr>
+</table>
+</td></tr></table>
+</body></html>

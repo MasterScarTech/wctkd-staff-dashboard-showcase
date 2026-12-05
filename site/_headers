@@ -1,0 +1,38 @@
+# Cloudflare Pages response headers (https://developers.cloudflare.com/pages/configuration/headers/)
+# supabase-js is self-hosted (js/vendor/), so scripts load only from this site ('self').
+# The Turnstile CAPTCHA (config.js TURNSTILE_SITE_KEY) loads its script and its iframe from
+# https://challenges.cloudflare.com (script-src + frame-src below). Remove both if CAPTCHA is turned off.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin
+  X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self' blob:
+
+# Files aren't fingerprinted, so make browsers re-check them after every deploy (cheap 304s).
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/js/*
+  Cache-Control: no-cache
+/css/*
+  Cache-Control: no-cache
+
+# PWA: the service worker must always be re-checked so a new version installs right after a deploy.
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+/manifest.webmanifest
+  Cache-Control: no-cache
+  Content-Type: application/manifest+json
+/icons/*
+  Cache-Control: no-cache
+
+# Project settings: never cached by the HTTP cache. (The service worker keeps a copy for offline start;
+# it holds only the public URL / publishable key / Turnstile site key.)
+/js/config.js
+  Cache-Control: no-store
